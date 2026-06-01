@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Commit 2 Fit">
+<meta name="theme-color" content="#1a1814">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.svg">
+<title>Commit 2 Fit</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f3ef;
+    --surface: #ffffff;
+    --surface-2: #f0ede8;
+    --border: #e2ddd6;
+    --text: #1a1814;
+    --text-2: #6b6560;
+    --text-3: #9d9892;
+    --accent: #2d5a27;
+    --accent-light: #e8f0e7;
+    --gold: #b8860b;
+    --gold-light: #fdf8ec;
+    --red: #c0392b;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', Georgia, serif;
+    --safe-top: env(safe-area-inset-top);
+    --safe-bottom: env(safe-area-inset-bottom);
+  }
+  body {
+    font-family: var(--mono);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: calc(70px + var(--safe-bottom));
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── LOADING SCREEN ── */
+  #loading-screen {
+    position: fixed; inset: 0; background: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 9999; gap: 16px;
+    transition: opacity 0.4s ease;
+  }
+  #loading-screen h1 { font-family: var(--serif); color: white; font-size: 2rem; }
+  #loading-screen p { color: rgba(255,255,255,0.4); font-size: 0.75rem; letter-spacing: 2px; text-transform: uppercase; }
+  .spinner { width: 28px; height: 28px; border: 2px solid rgba(255,255,255,0.2); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--text);
+    color: white;
+    padding: calc(16px + var(--safe-top)) 20px 16px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; }
+  .header h1 { font-family: var(--serif); font-size: 1.4rem; font-weight: 700; }
+  .header p { font-size: 0.65rem; color: rgba(255,255,255,0.45); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 2px; }
+  .meta-pills { display: flex; gap: 8px; }
+  .meta-pill { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 5px 10px; text-align: center; }
+  .meta-pill strong { display: block; font-family: var(--serif); font-size: 1.1rem; color: #ffd700; line-height: 1; }
+  .meta-pill span { font-size: 0.58rem; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; }
+
+  /* ── BOTTOM NAV ── */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding-bottom: var(--safe-bottom);
+    z-index: 100;
+  }
+  .nav-btn {
+    flex: 1; padding: 10px 4px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: none; border: none; cursor: pointer;
+    font-family: var(--mono); font-size: 0.58rem; color: var(--text-3);
+    text-transform: uppercase; letter-spacing: 0.5px;
+    transition: color 0.15s;
+  }
+  .nav-btn .nav-icon { font-size: 1.3rem; line-height: 1; }
+  .nav-btn.active { color: var(--accent); }
+
+  /* ── MAIN ── */
+  .main { max-width: 680px; margin: 0 auto; padding: 20px 16px 0; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-size: 0.63rem; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--text-3); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── LEADERBOARD ── */
+  .leaderboard { display: grid; gap: 8px; margin-bottom: 28px; }
+  .lb-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-left: 3px solid transparent;
+    border-radius: 8px; padding: 14px 16px;
+    display: grid; grid-template-columns: 28px 1fr auto;
+    gap: 10px; align-items: center;
+    transition: border-color 0.15s;
+  }
+  .lb-card.rank-1 { border-left-color: var(--gold); background: var(--gold-light); }
+  .lb-card.rank-2 { border-left-color: #999; }
+  .lb-card.rank-3 { border-left-color: #a0714f; }
+  .rank-num { font-family: var(--serif); font-size: 1.2rem; font-weight: 700; color: var(--text-3); text-align: center; }
+  .lb-card.rank-1 .rank-num { color: var(--gold); }
+  .lb-name { font-size: 0.88rem; font-weight: 500; }
+  .lb-sub { font-size: 0.65rem; color: var(--text-3); margin-top: 2px; }
+  .lb-bar-track { height: 4px; background: var(--border); border-radius: 10px; overflow: hidden; margin-top: 5px; }
+  .lb-bar-fill { height: 100%; background: var(--accent); border-radius: 10px; transition: width 0.5s ease; }
+  .lb-card.rank-1 .lb-bar-fill { background: var(--gold); }
+  .lb-score { text-align: right; }
+  .lb-score-num { font-family: var(--serif); font-size: 1.5rem; font-weight: 600; line-height: 1; }
+  .lb-card.rank-1 .lb-score-num { color: var(--gold); }
+  .lb-score-label { font-size: 0.58rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 1px; }
+  .color-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; flex-shrink: 0; }
+  .c0{background:#2d5a27} .c1{background:#2c5282} .c2{background:#b8860b}
+  .c3{background:#a0522d} .c4{background:#6b3fa0} .c5{background:#c0392b}
+
+  /* ── LOG FORM ── */
+  .log-form { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-bottom: 24px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 0.63rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-2); margin-bottom: 5px; }
+  .field input, .field select {
+    width: 100%; padding: 11px 12px;
+    border: 1px solid var(--border); border-radius: 6px;
+    font-family: var(--mono); font-size: 0.88rem;
+    background: var(--bg); color: var(--text);
+    outline: none; -webkit-appearance: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .preview-box {
+    background: var(--accent-light); border: 1px solid #c4dac2;
+    border-radius: 6px; padding: 10px 14px; font-size: 0.8rem;
+    margin-bottom: 12px; color: var(--accent);
+    min-height: 40px; display: flex; align-items: center; gap: 8px;
+  }
+  .preview-box.invalid { background: #fdf0ef; border-color: #f5c6c2; color: var(--red); }
+  .preview-pts { font-family: var(--serif); font-size: 1.4rem; font-weight: 700; }
+  .btn-log {
+    width: 100%; background: var(--text); color: white;
+    border: none; border-radius: 6px; padding: 13px;
+    font-family: var(--mono); font-size: 0.85rem;
+    cursor: pointer; letter-spacing: 0.5px;
+    transition: background 0.15s;
+  }
+  .btn-log:active { background: #333; }
+  .btn-log:disabled { background: var(--text-3); cursor: not-allowed; }
+
+  /* ── HISTORY ── */
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filter-bar select {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: var(--mono); font-size: 0.75rem;
+    background: var(--surface); color: var(--text);
+    -webkit-appearance: none; flex: 1; min-width: 120px;
+  }
+  .log-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 24px; }
+  .log-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+  .log-table th { background: var(--surface-2); padding: 9px 12px; text-align: left; font-size: 0.6rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-3); border-bottom: 1px solid var(--border); }
+  .log-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .log-table tr:last-child td { border-bottom: none; }
+  .pts-badge { display: inline-block; background: var(--accent-light); color: var(--accent); border-radius: 4px; padding: 2px 7px; font-weight: 500; }
+  .btn-del { background: none; border: none; color: var(--text-3); cursor: pointer; font-size: 0.8rem; padding: 3px 7px; border-radius: 3px; }
+  .btn-del:active { color: var(--red); background: #fdf0ef; }
+  .empty-state { text-align: center; padding: 32px 16px; color: var(--text-3); font-size: 0.78rem; }
+
+  /* ── CALENDAR ── */
+  .cal-legend { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .cal-legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.68rem; color: var(--text-2); }
+  .days-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 24px; }
+  .day-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 4px; text-align: center; }
+  .day-cell.today { border-color: var(--accent); background: var(--accent-light); }
+  .day-cell.future { opacity: 0.35; }
+  .day-num { font-family: var(--serif); font-size: 0.95rem; font-weight: 600; }
+  .day-dots { margin-top: 3px; display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; min-height: 8px; }
+  .day-dot { width: 5px; height: 5px; border-radius: 50%; }
+
+  /* ── PARTICIPANTS ── */
+  .p-row { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .p-row input { flex: 1; padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px; font-family: var(--mono); font-size: 0.83rem; background: var(--bg); color: var(--text); -webkit-appearance: none; }
+  .p-row input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .p-status { font-size: 0.65rem; padding: 4px 10px; border-radius: 4px; border: 1px solid; cursor: pointer; white-space: nowrap; background: none; font-family: var(--mono); }
+  .p-status.active { background: var(--accent-light); color: var(--accent); border-color: #c4dac2; }
+  .p-status.inactive { background: var(--surface-2); color: var(--text-3); border-color: var(--border); }
+  .btn-save { width: 100%; background: var(--accent); color: white; border: none; border-radius: 6px; padding: 13px; font-family: var(--mono); font-size: 0.85rem; cursor: pointer; margin-top: 4px; }
+  .btn-save:active { background: #224a1d; }
+
+  /* ── RULES ── */
+  .rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
+  .rule-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 13px; }
+  .rule-icon { font-size: 1.1rem; margin-bottom: 4px; }
+  .rule-name { font-size: 0.78rem; font-weight: 500; margin-bottom: 2px; }
+  .rule-detail { font-size: 0.65rem; color: var(--text-3); line-height: 1.5; }
+  .rules-list { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: grid; gap: 10px; font-size: 0.78rem; line-height: 1.6; color: var(--text-2); margin-bottom: 24px; }
+
+  /* ── SETUP BANNER ── */
+  .setup-banner {
+    background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px;
+    padding: 14px 16px; margin-bottom: 20px; font-size: 0.78rem; color: #5d4037;
+  }
+  .setup-banner strong { display: block; margin-bottom: 4px; font-size: 0.82rem; }
+  .setup-banner a { color: var(--accent); text-decoration: underline; }
+
+  /* ── ONLINE INDICATOR ── */
+  .online-dot { width: 6px; height: 6px; border-radius: 50%; background: #4caf50; display: inline-block; margin-right: 4px; }
+  .offline-dot { width: 6px; height: 6px; border-radius: 50%; background: #ff9800; display: inline-block; margin-right: 4px; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: calc(70px + var(--safe-bottom) + 12px); left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: white; padding: 10px 18px;
+    border-radius: 20px; font-size: 0.78rem; z-index: 1000;
+    opacity: 0; transition: all 0.25s ease; white-space: nowrap;
+    max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── CONFIG MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    z-index: 500; display: flex; align-items: flex-end;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface); border-radius: 16px 16px 0 0;
+    padding: 24px 20px calc(24px + var(--safe-bottom));
+    width: 100%; max-height: 80vh; overflow-y: auto;
+    transform: translateY(100%); transition: transform 0.3s ease;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal h2 { font-family: var(--serif); font-size: 1.3rem; margin-bottom: 6px; }
+  .modal p { font-size: 0.78rem; color: var(--text-2); margin-bottom: 16px; line-height: 1.6; }
+  .modal .field input { font-size: 0.82rem; }
+  .modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-family: var(--mono); font-size: 0.82rem; cursor: pointer; }
+
+  @media (min-width: 480px) {
+    .days-grid { grid-template-columns: repeat(10, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loading-screen">
+  <h1>Commit 2 Fit</h1>
+  <div class="spinner"></div>
+  <p>Connecting...</p>
+</div>
+
+<!-- Firebase Config Modal -->
+<div class="modal-overlay" id="config-modal">
+  <div class="modal">
+    <h2>Firebase Setup</h2>
+    <p>Paste your Firebase config values below. You only need to do this once — they'll be saved to this device. <a href="https://console.firebase.google.com" target="_blank">Get them from Firebase Console →</a></p>
+    <div class="field"><label>API Key</label><input type="text" id="cfg-apiKey" placeholder="AIzaSy..."></div>
+    <div class="field"><label>Project ID</label><input type="text" id="cfg-projectId" placeholder="my-project-id"></div>
+    <div class="field"><label>App ID</label><input type="text" id="cfg-appId" placeholder="1:123456:web:abc..."></div>
+    <div class="modal-btns">
+      <button class="btn-secondary" onclick="loadDemo()">Use Demo Mode</button>
+      <button class="btn-log" onclick="saveFirebaseConfig()">Connect</button>
+    </div>
+  </div>
+</div>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <h1>Commit 2 Fit</h1>
+      <p id="connection-status"><span class="offline-dot"></span>Connecting...</p>
+    </div>
+    <div class="meta-pills">
+      <div class="meta-pill"><strong id="days-left">—</strong><span>left</span></div>
+      <div class="meta-pill"><strong id="days-gone">—</strong><span>done</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- LEADERBOARD -->
+  <div id="tab-leaderboard" class="tab-content active">
+    <p class="section-title">Standings</p>
+    <div class="leaderboard" id="leaderboard-list">
+      <div class="empty-state">Loading scores...</div>
+    </div>
+    <p class="section-title">Progress to 25-Day Goal</p>
+    <div id="day-progress-list" style="display:grid; gap:8px; margin-bottom:24px;"></div>
+  </div>
+
+  <!-- LOG ACTIVITY -->
+  <div id="tab-log" class="tab-content">
+    <p class="section-title">Log an Activity</p>
+    <div class="log-form">
+      <div class="form-row">
+        <div class="field">
+          <label>Participant</label>
+          <select id="f-participant"></select>
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="f-date">
+        </div>
+      </div>
+      <div class="field">
+        <label>Activity</label>
+        <select id="f-activity" onchange="updateFields()">
+          <option value="walking">🚶 Walking</option>
+          <option value="running">🏃 Running</option>
+          <option value="cycling">🚴 Cycling</option>
+          <option value="swimming">🏊 Swimming</option>
+          <option value="yoga">🧘 Yoga</option>
+          <option value="pilates">⏳ Pilates</option>
+          <option value="gym">🏋️ Gym Workout</option>
+        </select>
+      </div>
+      <div class="field">
+        <label id="amount-label">Distance (km)</label>
+        <input type="number" id="f-amount" min="0" step="0.1" placeholder="e.g. 5.0" oninput="updatePreview()">
+      </div>
+      <div id="preview-area" class="preview-box">
+        <span>Fill in details to see points</span>
+      </div>
+      <button class="btn-log" id="btn-submit" onclick="submitLog()">+ Log Activity</button>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="tab-history" class="tab-content">
+    <p class="section-title">Activity History</p>
+    <div class="filter-bar">
+      <select id="filter-participant" onchange="renderHistory()">
+        <option value="">All Participants</option>
+      </select>
+      <select id="filter-activity" onchange="renderHistory()">
+        <option value="">All Activities</option>
+        <option value="walking">Walking</option>
+        <option value="running">Running</option>
+        <option value="cycling">Cycling</option>
+        <option value="swimming">Swimming</option>
+        <option value="yoga">Yoga</option>
+        <option value="pilates">Pilates</option>
+        <option value="gym">Gym</option>
+      </select>
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-table">
+        <thead><tr><th>Date</th><th>Who</th><th>Activity</th><th>Amt</th><th>Pts</th><th></th></tr></thead>
+        <tbody id="history-body"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div id="tab-calendar" class="tab-content">
+    <p class="section-title">June 2026</p>
+    <div class="cal-legend" id="cal-legend"></div>
+    <div class="days-grid" id="calendar-grid"></div>
+  </div>
+
+  <!-- PARTICIPANTS -->
+  <div id="tab-participants" class="tab-content">
+    <p class="section-title">Participants</p>
+    <div id="participants-list"></div>
+    <button class="btn-save" onclick="saveParticipants()">Save Changes</button>
+    <p style="font-size:0.68rem; color:var(--text-3); margin-top:10px; line-height:1.5;">Toggle Active/Inactive. Inactive participants are hidden from the leaderboard. Add the last 2 names whenever they're ready to join.</p>
+  </div>
+
+  <!-- RULES -->
+  <div id="tab-rules" class="tab-content">
+    <p class="section-title">Point System</p>
+    <div class="rules-grid">
+      <div class="rule-card"><div class="rule-icon">🚶</div><div class="rule-name">Walking</div><div class="rule-detail">Min 2 km · 1 pt/km</div></div>
+      <div class="rule-card"><div class="rule-icon">🏃</div><div class="rule-name">Running</div><div class="rule-detail">Min 2 km · 1 pt/km</div></div>
+      <div class="rule-card"><div class="rule-icon">🚴</div><div class="rule-name">Cycling</div><div class="rule-detail">Min 5 km · 1 pt/5km</div></div>
+      <div class="rule-card"><div class="rule-icon">🏊</div><div class="rule-name">Swimming</div><div class="rule-detail">Min 0.5 km · 4 pts/km</div></div>
+      <div class="rule-card"><div class="rule-icon">🧘</div><div class="rule-name">Yoga</div><div class="rule-detail">Min 30 min · 1 pt</div></div>
+      <div class="rule-card"><div class="rule-icon">⏳</div><div class="rule-name">Pilates</div><div class="rule-detail">Min 40 min · 1 pt/20min</div></div>
+      <div class="rule-card" style="grid-column: span 2"><div class="rule-icon">🏋️</div><div class="rule-name">Gym Workout</div><div class="rule-detail">Min 45 min · 2 pts/session</div></div>
+    </div>
+    <p class="section-title">Challenge Rules</p>
+    <div class="rules-list">
+      <p>✅ <strong>Multiple activities per day</strong> — all count, points stack.</p>
+      <p>✅ <strong>Below minimum = 0 points</strong> — threshold must be met.</p>
+      <p>✅ <strong>No partial points</strong> — whole increments only.</p>
+      <p>✅ <strong>Same-day recording required</strong> via Strava.</p>
+      <p>✅ <strong>Yoga/Pilates/Gym</strong> needs a selfie in the workout space too.</p>
+      <p>✅ <strong>Goal:</strong> 25 active days out of 30.</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="switchTab('leaderboard')" id="nav-leaderboard">
+    <span class="nav-icon">🏆</span>Board
+  </button>
+  <button class="nav-btn" onclick="switchTab('log')" id="nav-log">
+    <span class="nav-icon">➕</span>Log
+  </button>
+  <button class="nav-btn" onclick="switchTab('history')" id="nav-history">
+    <span class="nav-icon">📋</span>History
+  </button>
+  <button class="nav-btn" onclick="switchTab('calendar')" id="nav-calendar">
+    <span class="nav-icon">📅</span>Calendar
+  </button>
+  <button class="nav-btn" onclick="switchTab('participants')" id="nav-participants">
+    <span class="nav-icon">👥</span>People
+  </button>
+  <button class="nav-btn" onclick="switchTab('rules')" id="nav-rules">
+    <span class="nav-icon">📖</span>Rules
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getDatabase, ref, onValue, push, remove, set } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+// ── CONSTANTS ──────────────────────────────────────────────────────────────
+const COLORS = ['c0','c1','c2','c3','c4','c5'];
+const CHALLENGE_START = new Date('2026-06-01T00:00:00');
+const CHALLENGE_END   = new Date('2026-06-30T23:59:59');
+
+const ACTIVITY_CONFIG = {
+  walking:  { label:'Walking',  unit:'km',  min:2,   calc: v => Math.floor(v) },
+  running:  { label:'Running',  unit:'km',  min:2,   calc: v => Math.floor(v) },
+  cycling:  { label:'Cycling',  unit:'km',  min:5,   calc: v => Math.floor(v/5) },
+  swimming: { label:'Swimming', unit:'km',  min:0.5, calc: v => Math.floor(v*4) },
+  yoga:     { label:'Yoga',     unit:'min', min:30,  calc: v => 1 },
+  pilates:  { label:'Pilates',  unit:'min', min:40,  calc: v => Math.floor(v/20) },
+  gym:      { label:'Gym',      unit:'min', min:45,  calc: v => 2 },
+};
+
+const ACT_LABELS = {
+  walking:'🚶 Walking', running:'🏃 Running', cycling:'🚴 Cycling',
+  swimming:'🏊 Swimming', yoga:'🧘 Yoga', pilates:'⏳ Pilates', gym:'🏋️ Gym'
+};
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+let db = null;
+let demoMode = false;
+let allLogs = [];
+let participants = [
+  {id:0, name:'', active:true},
+  {id:1, name:'', active:true},
+  {id:2, name:'', active:true},
+  {id:3, name:'', active:true},
+  {id:4, name:'', active:false},
+  {id:5, name:'', active:false},
+];
+
+// ── FIREBASE INIT ──────────────────────────────────────────────────────────
+function loadFirebaseConfig() {
+  try { return JSON.parse(localStorage.getItem('c2f_fbconfig')); } catch(e) { return null; }
+}
+
+function initFirebase(config) {
+  try {
+    const app = initializeApp(config);
+    db = getDatabase(app);
+
+    // Listen to logs
+    onValue(ref(db, 'logs'), snap => {
+      allLogs = [];
+      if (snap.exists()) {
+        snap.forEach(child => {
+          allLogs.push({ _key: child.key, ...child.val() });
+        });
+      }
+      renderAll();
+    });
+
+    // Listen to participants
+    onValue(ref(db, 'participants'), snap => {
+      if (snap.exists()) {
+        participants = snap.val();
+      }
+      renderAll();
+      populateParticipantSelect();
+    });
+
+    hideLoading();
+    setStatus(true);
+    return true;
+  } catch(e) {
+    console.error('Firebase init failed:', e);
+    return false;
+  }
+}
+
+// ── DEMO MODE ──────────────────────────────────────────────────────────────
+window.loadDemo = function() {
+  demoMode = true;
+  participants = [
+    {id:0, name:'You', active:true},
+    {id:1, name:'Sibling 1', active:true},
+    {id:2, name:'Sibling 2', active:true},
+    {id:3, name:'Sibling 3', active:true},
+    {id:4, name:'', active:false},
+    {id:5, name:'', active:false},
+  ];
+  // Sample data
+  allLogs = [
+    {_key:'1', pid:0, date:'2026-06-01', activity:'running', amount:5, points:5},
+    {_key:'2', pid:1, date:'2026-06-01', activity:'cycling', amount:15, points:3},
+    {_key:'3', pid:2, date:'2026-06-01', activity:'yoga', amount:45, points:1},
+    {_key:'4', pid:0, date:'2026-06-01', activity:'gym', amount:60, points:2},
+  ];
+  closeConfigModal();
+  hideLoading();
+  setStatus(false, true);
+  renderAll();
+  populateParticipantSelect();
+  showToast('Demo mode — data not saved');
+};
+
+// ── FIREBASE ACTIONS ──────────────────────────────────────────────────────
+window.saveFirebaseConfig = function() {
+  const apiKey     = document.getElementById('cfg-apiKey').value.trim();
+  const projectId  = document.getElementById('cfg-projectId').value.trim();
+  const appId      = document.getElementById('cfg-appId').value.trim();
+  if (!apiKey || !projectId || !appId) { showToast('Please fill all fields'); return; }
+  const config = {
+    apiKey, projectId, appId,
+    authDomain: `${projectId}.firebaseapp.com`,
+    databaseURL: `https://${projectId}-default-rtdb.firebaseio.com`,
+    storageBucket: `${projectId}.appspot.com`,
+  };
+  localStorage.setItem('c2f_fbconfig', JSON.stringify(config));
+  closeConfigModal();
+  const ok = initFirebase(config);
+  if (!ok) showToast('Connection failed — check your config');
+};
+
+function closeConfigModal() {
+  document.getElementById('config-modal').classList.remove('open');
+}
+
+async function fbAddLog(entry) {
+  if (demoMode) {
+    entry._key = Date.now().toString();
+    allLogs.push(entry);
+    renderAll();
+    return;
+  }
+  await push(ref(db, 'logs'), entry);
+}
+
+async function fbDeleteLog(key) {
+  if (demoMode) {
+    allLogs = allLogs.filter(l => l._key !== key);
+    renderAll();
+    return;
+  }
+  await remove(ref(db, `logs/${key}`));
+}
+
+async function fbSaveParticipants(parts) {
+  if (demoMode) { participants = parts; renderAll(); return; }
+  await set(ref(db, 'participants'), parts);
+}
+
+// ── HELPERS ────────────────────────────────────────────────────────────────
+function calcPoints(activity, amount) {
+  const cfg = ACTIVITY_CONFIG[activity];
+  if (!cfg || amount < cfg.min) return 0;
+  return cfg.calc(amount);
+}
+function activeParts() { return participants.filter(p => p.active); }
+function partName(id) {
+  const p = participants[id];
+  return p && p.name ? p.name : `P${id+1}`;
+}
+function getStats(pid) {
+  const logs = allLogs.filter(l => l.pid === pid);
+  const pts = logs.reduce((s,l) => s+l.points, 0);
+  const activeDays = new Set(logs.map(l=>l.date)).size;
+  return { pts, activeDays };
+}
+function todayStr() { return new Date().toISOString().slice(0,10); }
+function daysBetween(a,b) { return Math.round((b-a)/86400000); }
+
+// ── UI HELPERS ─────────────────────────────────────────────────────────────
+function hideLoading() {
+  const s = document.getElementById('loading-screen');
+  s.style.opacity = '0';
+  setTimeout(() => s.style.display = 'none', 400);
+}
+function setStatus(online, demo=false) {
+  const el = document.getElementById('connection-status');
+  if (demo) { el.innerHTML = '<span class="offline-dot"></span>Demo Mode'; return; }
+  el.innerHTML = online
+    ? '<span class="online-dot"></span>Live · Jun 2026'
+    : '<span class="offline-dot"></span>Offline';
+}
+let toastTimer;
+window.showToast = function(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2500);
+};
+
+// ── HEADER ─────────────────────────────────────────────────────────────────
+function updateHeader() {
+  const today = new Date();
+  const gone = Math.min(Math.max(daysBetween(CHALLENGE_START, today)+1, 0), 30);
+  const left = Math.max(30 - gone + 1, 0);
+  document.getElementById('days-gone').textContent = gone;
+  document.getElementById('days-left').textContent = left;
+}
+
+// ── LEADERBOARD ────────────────────────────────────────────────────────────
+function renderLeaderboard() {
+  const parts = activeParts();
+  const ranked = parts.map(p => ({...p, ...getStats(p.id)}))
+    .sort((a,b) => b.pts - a.pts || b.activeDays - a.activeDays);
+  const maxPts = Math.max(...ranked.map(r=>r.pts), 1);
+  const el = document.getElementById('leaderboard-list');
+
+  if (!ranked.length) {
+    el.innerHTML = '<div class="empty-state">Add participants in the People tab.</div>';
+    return;
+  }
+
+  el.innerHTML = ranked.map((p,i) => {
+    const rc = i===0?'rank-1':i===1?'rank-2':i===2?'rank-3':'';
+    const pct = Math.round((p.pts/maxPts)*100);
+    return `
+    <div class="lb-card ${rc}">
+      <div class="rank-num">${i+1}</div>
+      <div>
+        <div class="lb-name"><span class="color-dot ${COLORS[p.id]}"></span>${partName(p.id)}</div>
+        <div class="lb-sub">${p.activeDays} active day${p.activeDays!==1?'s':''}</div>
+        <div class="lb-bar-track"><div class="lb-bar-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="lb-score">
+        <div class="lb-score-num">${p.pts}</div>
+        <div class="lb-score-label">pts</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Day progress
+  const today = new Date();
+  const daysDone = Math.min(Math.max(daysBetween(CHALLENGE_START, today)+1, 0), 30);
+  const el2 = document.getElementById('day-progress-list');
+  el2.innerHTML = ranked.map(p => {
+    const needed = 25; const pct = Math.min(Math.round((p.activeDays/needed)*100), 100);
+    const onTrack = p.activeDays >= Math.floor(daysDone * (25/30));
+    return `
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:10px 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:0.8rem; display:flex; align-items:center; gap:5px;">
+          <span class="color-dot ${COLORS[p.id]}"></span>${partName(p.id)}
+        </span>
+        <span style="font-size:0.7rem; color:${onTrack?'var(--accent)':'var(--red)'};">
+          ${onTrack?'✓ on track':'⚠ behind'}
+        </span>
+      </div>
+      <div style="height:5px; background:var(--border); border-radius:10px; overflow:hidden;">
+        <div style="height:100%; width:${pct}%; background:var(--accent); border-radius:10px; transition:width 0.5s;"></div>
+      </div>
+      <div style="font-size:0.62rem; color:var(--text-3); margin-top:4px;">${p.activeDays} / 25 days</div>
+    </div>`;
+  }).join('');
+}
+
+// ── FORM ────────────────────────────────────────────────────────────────────
+window.updateFields = function() {
+  const act = document.getElementById('f-activity').value;
+  const cfg = ACTIVITY_CONFIG[act];
+  document.getElementById('amount-label').textContent = cfg.unit==='km' ? 'Distance (km)' : 'Duration (minutes)';
+  document.getElementById('f-amount').placeholder = cfg.unit==='km' ? `min ${cfg.min} km` : `min ${cfg.min} min`;
+  document.getElementById('f-amount').value = '';
+  updatePreview();
+};
+
+window.updatePreview = function() {
+  const act = document.getElementById('f-activity').value;
+  const val = parseFloat(document.getElementById('f-amount').value) || 0;
+  const cfg = ACTIVITY_CONFIG[act];
+  const pts = calcPoints(act, val);
+  const box = document.getElementById('preview-area');
+  const btn = document.getElementById('btn-submit');
+  if (!val) {
+    box.className = 'preview-box';
+    box.innerHTML = '<span>Fill in details to see points</span>';
+    btn.disabled = false; return;
+  }
+  if (val < cfg.min) {
+    box.className = 'preview-box invalid';
+    box.innerHTML = `❌ Below minimum (${cfg.min} ${cfg.unit}) — 0 pts`;
+    btn.disabled = true;
+  } else {
+    box.className = 'preview-box';
+    box.innerHTML = `<span class="preview-pts">+${pts}</span> pt${pts!==1?'s':''} · ${cfg.label}`;
+    btn.disabled = false;
+  }
+};
+
+window.submitLog = async function() {
+  const pid    = parseInt(document.getElementById('f-participant').value);
+  const date   = document.getElementById('f-date').value;
+  const act    = document.getElementById('f-activity').value;
+  const amount = parseFloat(document.getElementById('f-amount').value);
+  if (!date)          { showToast('Select a date'); return; }
+  if (!amount || amount<=0) { showToast('Enter an amount'); return; }
+  const pts = calcPoints(act, amount);
+  if (pts===0)        { showToast('Below minimum — not counted'); return; }
+  const entry = { pid, date, activity: act, amount, points: pts };
+  await fbAddLog(entry);
+  document.getElementById('f-amount').value = '';
+  updatePreview();
+  showToast(`+${pts} pts logged for ${partName(pid)} ✓`);
+};
+
+// ── HISTORY ─────────────────────────────────────────────────────────────────
+function renderHistory() {
+  const fp = document.getElementById('filter-participant').value;
+  const fa = document.getElementById('filter-activity').value;
+  let logs = [...allLogs];
+  if (fp!=='') logs = logs.filter(l => l.pid===parseInt(fp));
+  if (fa!=='') logs = logs.filter(l => l.activity===fa);
+  logs.sort((a,b) => b.date.localeCompare(a.date));
+  const tbody = document.getElementById('history-body');
+  if (!logs.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No activities yet</td></tr>'; return; }
+  tbody.innerHTML = logs.map(l => {
+    const cfg = ACTIVITY_CONFIG[l.activity];
+    const amt = cfg.unit==='km' ? `${l.amount}km` : `${l.amount}m`;
+    const d   = new Date(l.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+    return `
+    <tr>
+      <td>${d}</td>
+      <td><span class="color-dot ${COLORS[l.pid]}"></span>${partName(l.pid)}</td>
+      <td>${ACT_LABELS[l.activity]||l.activity}</td>
+      <td>${amt}</td>
+      <td><span class="pts-badge">+${l.points}</span></td>
+      <td><button class="btn-del" onclick="deleteLog('${l._key}')">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+window.deleteLog = async function(key) {
+  if (!confirm('Delete this entry?')) return;
+  await fbDeleteLog(key);
+  showToast('Deleted');
+};
+
+// ── CALENDAR ────────────────────────────────────────────────────────────────
+function renderCalendar() {
+  const today = new Date();
+  const todayS = todayStr();
+  document.getElementById('cal-legend').innerHTML = activeParts().map(p =>
+    `<div class="cal-legend-item"><span class="day-dot ${COLORS[p.id]}" style="width:8px;height:8px;"></span>${partName(p.id)}</div>`
+  ).join('');
+  let html = '';
+  for (let d=1; d<=30; d++) {
+    const ds  = `2026-06-${String(d).padStart(2,'0')}`;
+    const dob = new Date(ds+'T00:00:00');
+    const cls = ds===todayS?'day-cell today':dob>today?'day-cell future':'day-cell';
+    const dayLogs = allLogs.filter(l=>l.date===ds);
+    const pids = [...new Set(dayLogs.map(l=>l.pid))];
+    const dots = pids.map(pid=>`<div class="day-dot ${COLORS[pid]}"></div>`).join('');
+    const pts  = dayLogs.reduce((s,l)=>s+l.points,0);
+    html += `<div class="${cls}" title="Jun ${d}${pts?' · '+pts+' pts':''}">
+      <div class="day-num">${d}</div>
+      <div class="day-dots">${dots}</div>
+    </div>`;
+  }
+  document.getElementById('calendar-grid').innerHTML = html;
+}
+
+// ── PARTICIPANTS ────────────────────────────────────────────────────────────
+function renderParticipantsForm() {
+  document.getElementById('participants-list').innerHTML = participants.map((p,i) => `
+    <div class="p-row">
+      <span class="color-dot ${COLORS[i]}" style="width:10px;height:10px;flex-shrink:0;"></span>
+      <input type="text" id="pn-${i}" value="${p.name}" placeholder="Name ${i+1}${i>=4?' (optional)':''}">
+      <button class="p-status ${p.active?'active':'inactive'}" id="ps-${i}" onclick="toggleActive(${i})">
+        ${p.active?'Active':'Inactive'}
+      </button>
+    </div>`).join('');
+}
+window.toggleActive = function(i) {
+  participants[i].active = !participants[i].active;
+  renderParticipantsForm();
+};
+window.saveParticipants = async function() {
+  participants.forEach((p,i) => {
+    p.name = document.getElementById(`pn-${i}`).value.trim();
+  });
+  await fbSaveParticipants(participants);
+  renderAll();
+  showToast('Saved ✓');
+};
+
+// ── POPULATE SELECTS ────────────────────────────────────────────────────────
+function populateParticipantSelect() {
+  const parts = activeParts();
+  const sel   = document.getElementById('f-participant');
+  const fp    = document.getElementById('filter-participant');
+  sel.innerHTML = parts.map(p=>`<option value="${p.id}">${partName(p.id)}</option>`).join('');
+  fp.innerHTML  = '<option value="">All</option>' +
+    parts.map(p=>`<option value="${p.id}">${partName(p.id)}</option>`).join('');
+}
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+window.switchTab = function(tab) {
+  const tabs = ['leaderboard','log','history','calendar','participants','rules'];
+  tabs.forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t===tab);
+    document.getElementById(`nav-${t}`).classList.toggle('active', t===tab);
+  });
+  if (tab==='history')     renderHistory();
+  if (tab==='calendar')    renderCalendar();
+  if (tab==='participants') renderParticipantsForm();
+};
+
+// ── RENDER ALL ────────────────────────────────────────────────────────────
+function renderAll() {
+  updateHeader();
+  renderLeaderboard();
+  populateParticipantSelect();
+}
+
+// ── STARTUP ───────────────────────────────────────────────────────────────
+document.getElementById('f-date').value = todayStr();
+updateFields();
+
+const savedConfig = loadFirebaseConfig();
+if (savedConfig) {
+  const ok = initFirebase(savedConfig);
+  if (!ok) {
+    hideLoading();
+    document.getElementById('config-modal').classList.add('open');
+  }
+} else {
+  hideLoading();
+  document.getElementById('config-modal').classList.add('open');
+}
+
+// Online/offline detection
+window.addEventListener('online',  () => setStatus(true));
+window.addEventListener('offline', () => setStatus(false));
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js")}</script>
+</body>
+</html>
