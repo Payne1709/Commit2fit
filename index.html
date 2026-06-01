@@ -282,7 +282,9 @@
   <div class="header-inner">
     <div>
       <h1>Commit 2 Fit</h1>
-      <p id="connection-status"><span class="offline-dot"></span>Connecting...</p>
+      <p id="connection-status" onclick="resetConfig()" style="cursor:pointer;">
+        <span class="offline-dot"></span>Connecting... <span style="font-size:0.6rem;opacity:0.5;">(tap to reset)</span>
+      </p>
     </div>
     <div class="meta-pills">
       <div class="meta-pill"><strong id="days-left">—</strong><span>left</span></div>
@@ -843,16 +845,49 @@ function renderAll() {
   populateParticipantSelect();
 }
 
+// ── RESET CONFIG ─────────────────────────────────────────────────────────
+window.resetConfig = function() {
+  if (!confirm('Reset Firebase connection? You will need to re-enter your keys.')) return;
+  localStorage.removeItem('c2f_fbconfig');
+  // Unregister service workers and reload
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      regs.forEach(r => r.unregister());
+      window.location.reload(true);
+    });
+  } else {
+    window.location.reload(true);
+  }
+};
+
 // ── STARTUP ───────────────────────────────────────────────────────────────
 document.getElementById('f-date').value = todayStr();
 updateFields();
 
+// Check for ?reset in URL as emergency reset
+if (window.location.search.includes('reset')) {
+  localStorage.removeItem('c2f_fbconfig');
+  window.history.replaceState({}, '', window.location.pathname);
+}
+
 const savedConfig = loadFirebaseConfig();
 if (savedConfig) {
-  const ok = initFirebase(savedConfig);
-  if (!ok) {
+  // Test if config looks valid (keys shouldn't start/end with quotes)
+  const hasQuotes = Object.values(savedConfig).some(v =>
+    typeof v === 'string' && (v.startsWith('"') || v.endsWith('"'))
+  );
+  if (hasQuotes) {
+    // Bad config — clear it and show setup
+    localStorage.removeItem('c2f_fbconfig');
     hideLoading();
     document.getElementById('config-modal').classList.add('open');
+    showToast('Previous config had quotes — please re-enter keys');
+  } else {
+    const ok = initFirebase(savedConfig);
+    if (!ok) {
+      hideLoading();
+      document.getElementById('config-modal').classList.add('open');
+    }
   }
 } else {
   hideLoading();
@@ -863,6 +898,11 @@ if (savedConfig) {
 window.addEventListener('online',  () => setStatus(true));
 window.addEventListener('offline', () => setStatus(false));
 </script>
-<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js")}</script>
+<script>
+if("serviceWorker" in navigator){
+  // Use relative path so it works in GitHub Pages subdirectory
+  navigator.serviceWorker.register('./sw.js', {scope: './'});
+}
+</script>
 </body>
 </html>
